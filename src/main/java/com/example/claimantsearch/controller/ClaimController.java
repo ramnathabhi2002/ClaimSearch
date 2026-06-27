@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/claims")
@@ -28,29 +29,48 @@ public class ClaimController {
 	@Autowired
     ExportService exportService; // Inject the new export service
 
-    @GetMapping
-    public ResponseEntity<Map<String, Object>> getClaims(
-            @RequestParam(required = false) List<Long> status,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime dolStart,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime dolEnd,
-            @RequestParam(required = false) Double minAmount,
-            @RequestParam(required = false) Double maxAmount,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int pageSize,
-            @RequestParam(required = false) String sort) {
+	   @GetMapping
+	    public ResponseEntity<Map<String, Object>> getClaims(
+	            @RequestParam(required = false) List<Long> status,
+	            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime dolStart,
+	            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime dolEnd,
+	            @RequestParam(required = false) Double minAmount,
+	            @RequestParam(required = false) Double maxAmount,
+	            @RequestParam(defaultValue = "1") int page,
+	            @RequestParam(defaultValue = "20") int pageSize,
+	            @RequestParam(required = false) String sort) {
 
-        Page<Claim> claimPage = claimService.searchClaims(
-                status, dolStart, dolEnd, minAmount, maxAmount, page, pageSize, sort
-        );
+	        Page<Claim> claimPage = claimService.searchClaims(
+	                status, dolStart, dolEnd, minAmount, maxAmount, page, pageSize, sort
+	        );
 
-        Map<String, Object> response = new HashMap<>();
-        response.put("items", claimPage.getContent());
-        response.put("page", page);
-        response.put("pageSize", claimPage.getSize());
-        response.put("total", claimPage.getTotalElements());
+	        // --- NEW LOGIC: Format the Output ---
+	        List<Map<String, Object>> formattedItems = claimPage.getContent().stream().map(claim -> {
+	            Map<String, Object> map = new HashMap<>();
+	           
+	            map.put("id", claim.getId());
+	            map.put("claimNumber", claim.getClaimNumber());
+	           
+	            // MAGIC LINE: Fetching the description text instead of the integer ID
+	            map.put("status", claim.getStatusEntity() != null ? claim.getStatusEntity().getDescription() : "Unknown");
+	           
+	            map.put("incidentDate", claim.getIncidentDate());
+	            map.put("stateCode", claim.getStateCode());
+	            map.put("totalPayoutOnIncident", claim.getTotalPayoutOnIncident());
+	           
+	            return map;
+	        }).collect(Collectors.toList());
 
-        return ResponseEntity.ok(response);
-    }
+	        Map<String, Object> response = new HashMap<>();
+	        // Send the formatted list instead of the raw database objects
+	        response.put("items", formattedItems);
+	        response.put("page", page);
+	        response.put("pageSize", claimPage.getSize());
+	        response.put("total", claimPage.getTotalElements());
+
+	        return ResponseEntity.ok(response);
+	    }
+
 
     // NEW EXPORT ENDPOINT
 

@@ -113,8 +113,20 @@ public class Claim {
 
 	@Column(name = "claim_status_code")
     private Long claimStatusCode;
+	
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "claim_status_code", insertable = false, updatable = false)
+	private ClaimantStatus statusEntity;
 
-    @Column(name = "incident_date")
+    public ClaimantStatus getStatusEntity() {
+		return statusEntity;
+	}
+
+	public void setStatusEntity(ClaimantStatus statusEntity) {
+		this.statusEntity = statusEntity;
+	}
+
+	@Column(name = "incident_date")
     private LocalDateTime incidentDate;
 
     @Column(name = "incident_reported_date")
